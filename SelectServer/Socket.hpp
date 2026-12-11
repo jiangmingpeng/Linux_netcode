@@ -29,7 +29,7 @@ namespace SOCKETMOULD
         virtual void ListenSocketOrDie() = 0;
 
     public:
-        virtual std::shared_ptr<Socket> Accepter(InetAddr &addr) = 0;
+        virtual int Accepter(InetAddr &addr) = 0;
         virtual int Sockfd() = 0;
         virtual int Recv(std::string *out) = 0; // 这是写到网络里面去--具体什么内容要弄出来 给下面的使用
         virtual int Send(std::string &in) = 0;  // 从把网络文件里的东西发到外面去
@@ -102,7 +102,7 @@ namespace SOCKETMOULD
         }
 
     public:
-        std::shared_ptr<Socket> Accepter(InetAddr &clientaddr)
+        int Accepter(InetAddr &clientaddr)
         {
             struct sockaddr_in addr;
             socklen_t len = sizeof(addr);
@@ -115,11 +115,11 @@ namespace SOCKETMOULD
             if (sockfd < 0)
             {
                 LOG(LogLevel::WARNING) << "accept erro!";
-                return nullptr;
+                return 0;
             }
             LOG(LogLevel::DEBUG) << "accept success, sockfd:" << sockfd;
             clientaddr = addr;
-            return std::make_shared<TcpSocket>(sockfd);
+            return _sockfd;
         }
 
         int Sockfd() override

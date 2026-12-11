@@ -22,11 +22,11 @@ int main(int argc,char* argv[])
         return 1;
     }
 
-    int16_t port = std::stoi(argv[1]);
+    u_int16_t port = std::stoi(argv[1]);
     ENABLE_CONSOLE_LOG_STRATEGY();  
 
     // std::unique_ptr<SelectServer> svr = std::make_unique<SeletServer>();
-    std::unique_ptr<SelectServer> svr(new SelectServer(port));
+    std::unique_ptr<PollServer> svr(new PollServer(port));
 
     svr->Loop();
 

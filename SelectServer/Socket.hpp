@@ -63,6 +63,7 @@ namespace SOCKETMOULD
 
         ~TcpSocket()
         {
+            Close(); // 析构时关闭持有的 fd，避免文件描述符泄漏
         }
 
     protected:
@@ -119,7 +120,7 @@ namespace SOCKETMOULD
             }
             LOG(LogLevel::DEBUG) << "accept success, sockfd:" << sockfd;
             clientaddr = addr;
-            return _sockfd;
+            return sockfd; // 返回新连接的 fd，不能用监听 fd
         }
 
         int Sockfd() override

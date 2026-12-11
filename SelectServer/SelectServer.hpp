@@ -10,6 +10,7 @@ const int gfdnum = sizeof(fd_set)*8;
 const int gdefaultfd = -1;//默认文件描述符
 
 using namespace LoggerMould;
+using namespace SOCKETMOULD;
 
 
 class SelectServer
@@ -17,7 +18,15 @@ class SelectServer
 public:
     SelectServer(uint16_t port = 8080):_port(port),_listensock(std::make_unique<TcpSocket>()),_quit(false)
     {
-
+        // select 依赖辅助数组保存所有合法 fd，先统一初始化为无效值
+        for(int i = 0; i < gfdnum; i++)
+        {
+            _rfdset[i] = gdefaultfd;
+        }
+        // 依次完成创建/绑定/监听，保证监听套接字存在
+        _listensock->BuildTcpSocketMethod(_port);
+        // 监听 fd 放在首位，select 检测到它可读即表示有新连接
+        _rfdset[0] = _listensock->Sockfd();
     }
 
     void HandlerEvent(fd_set& rfds)
@@ -44,7 +53,7 @@ public:
                                 break;
                             }
                         }
-                        //跑出循环说明总数fd下标来到了最后一个
+                        //正常跑出循环说明总数fd下标来到了最后一个  如果是break掉的说明需要进行新的fd填充到辅助数组里面
                         if(pos == gfdnum)
                         {
                             LOG(LogLevel::WARNING) << "server is full!";
@@ -67,19 +76,19 @@ public:
                             echo_string += buffer;
                             send(_rfdset[i],echo_string.c_str(),echo_string.size(),0);
                         }   
-                        else if(n == 0)
+                        else if(n == 0)// TCP 的一个语义约定：read 返回 0 表示"对端已经正常关闭了连接的写方向"，也就是收到了 FIN
                         {
                             LOG(LogLevel::INFO)<<"cilent quit: "<<_rfdset[i];
                             close(_rfdset[i]);
                             _rfdset[i] = gdefaultfd;
-                            break;
+                            continue; // 继续检查其余 fd，不能直接跳出循环
                         }   
                         else
                         {
                             LOG(LogLevel::WARNING)<<"recv error: "<<_rfdset[i];
                             close(_rfdset[i]);
                             _rfdset[i] = gdefaultfd;
-                            break;
+                            continue; // 继续检查其余 fd，不能直接跳出循环
                         }           
                     }
                 }
@@ -114,6 +123,7 @@ public:
                 if(_rfdset[i] > maxfd)
                     maxfd = _rfdset[i];
             }
+            //第一个大循环 这个小循环里的后半部分只会执行一次 对应_rfdset[0]为监听套接字
             PrintFd();
             //这里只关心读事件 知道其他参数代表什么 是什么样的功能即可
             int n = select(maxfd+1,&rfds,nullptr,nullptr,nullptr);//返回的是读事件就绪的文件描述符
@@ -135,7 +145,15 @@ public:
 
     ~SelectServer()
     {
-
+        // 关闭仍在连接中的客户端 fd，监听 fd 由 _listensock 析构时负责关闭
+        for(int i = 0; i < gfdnum; i++)
+        {
+            if(_rfdset[i] != gdefaultfd)
+            {
+                close(_rfdset[i]);
+                _rfdset[i] = gdefaultfd;//析构时 关闭套接字并且设置fd为无效值
+            }
+        }
     }
 private:
     uint16_t _port;

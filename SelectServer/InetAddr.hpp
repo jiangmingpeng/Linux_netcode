@@ -19,7 +19,7 @@ public:
         _port = ntohs(_address.sin_port);
     }
 
-    InetAddr(uint16_t port,std::string ip = "0.0.0.0"):_port(port),_ip(ip)
+    InetAddr(uint16_t port,std::string ip = "0.0.0.0"):_ip(ip),_port(port) 
     {
         memset(&_address,0,sizeof(_address));
         _address.sin_family = AF_INET;
